@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const logger = require('../utils/logger');
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
@@ -14,7 +15,6 @@ const mailData = {
 }
 
 module.exports.sendEmailVerificationLink = function (user, verificationToken, req, callback) {
-    console.log(user,"mail")
     let bodycontent = `Hi ${user.username}, Please verify your Seekers Account <br> <br>`;
     bodycontent += `Verification URL <br>  ${req.headers.host}/verify?user=${user._id}&token=${verificationToken}`;
 
@@ -23,10 +23,10 @@ module.exports.sendEmailVerificationLink = function (user, verificationToken, re
 
     transporter.sendMail(mailData, function (error, info) {
         if (error) {
-            console.log(error);
+            logger.error(error, 'Email send error');
             callback(error);
         } else {
-            console.log('Email sent: ' + info.response);
+            logger.info('Email sent: %s', info.response);
             callback(200);
         }
     });

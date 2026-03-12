@@ -73,7 +73,7 @@
                                                 <div class="container mt-4 mb-4 d-flex flex-column justify-content-between rounded" style="height: 100%;">
                                                     <div class="row mt-3">
                                                         <div class="col-3">
-                                                            <img src="<%= rooms[i].authorProfile.images[0].url %> " class="rounded-circle img-fluid" style ="height: 50px;width: 50px;object-fit: cover;" alt="">
+                                                            <img src="<%= rooms[i].authorProfile.images[0].url %> " class="rounded-circle img-fluid" style ="height: 50px;width: 50px;object-fit: cover;" loading="lazy" alt="">
                                                         </div>
                                                         <div class="col-9 d-flex flex-column justify-content-center" style="padding-left: 0px;">
                                                             <p class="owner-p" style="text-transform: none;"><%= rooms[i].authorProfile.name %></p>
@@ -81,7 +81,7 @@
                                                     </div>
                                                     <div class="row " style=" margin-left: auto;margin-right: auto;">
                                                         <div class="col-md-12" >
-                                                            <img src="<%= rooms[i].images[0].url %> " class="img-fluid rounded" style="height: 200px;width:200px;object-fit: cover;" alt="">
+                                                            <img src="<%= rooms[i].images[0].url %> " class="img-fluid rounded" style="height: 200px;width:200px;object-fit: cover;" loading="lazy" alt="">
                                                         </div>
                                                     </div>
                                                     <div class="row">

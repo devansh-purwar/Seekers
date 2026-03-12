@@ -18,8 +18,6 @@ schema
 
 
 module.exports.renderRegister = (req, res) => {
-    console.log("hello user renderRegister")
-    console.log(req.user);
     if (req.user) {
         req.flash('error', 'Logout First!');
         res.redirect('/');
@@ -27,7 +25,6 @@ module.exports.renderRegister = (req, res) => {
     res.render('users/register');
 }
 module.exports.register = async (req, res, next) => {
-    console.log(req.body);
     try {
         const { email, username, password, cPassword } = req.body;
         if (password !== cPassword) {
@@ -41,7 +38,6 @@ module.exports.register = async (req, res, next) => {
         const verifyToken = randomstring.generate();
         const user = new User({ email, username, verifyToken });
         const registeredUser = await User.register(user, password);
-        console.log('||||||||||||||||',registeredUser,"||||||||||");
         // sendEmailVerificationLink(user, verifyToken, req, res => {
         //     if (res == 200) {
         //         res.send({ code: '010', msg: "Signup Successfull & Verification Email Successfully Sent!" });
@@ -49,9 +45,7 @@ module.exports.register = async (req, res, next) => {
         //         res.send({ code: '011', msg: "Signup Successfull but failed to send verification email" });
         //     }
         // });
-        console.log(registeredUser, "registeredUser");
         req.login(registeredUser, err => {
-            console.log(err, "err");
             if (err) return next(err);
             req.flash('success', 'Welcome to Seekers!');
             // req.flash('success', 'Welcome to Seekers! , Verify your email to get started!');
@@ -59,8 +53,6 @@ module.exports.register = async (req, res, next) => {
         });
 
     } catch (e) {
-        console.log(e, "e");
-        console.log(e.code, "e.code");
         if(e.code == 11000){
             req.flash('error', 'Email already in Use!');
             return res.redirect('/register');
@@ -70,8 +62,6 @@ module.exports.register = async (req, res, next) => {
     }
 }
 module.exports.renderLogin = (req, res) => {
-    console.log("hello user renderLogin")
-    console.log(req.user);
     if (req.user) {
         req.flash('error', 'Logout First!');
         res.redirect('/');
@@ -79,36 +69,31 @@ module.exports.renderLogin = (req, res) => {
     res.render('users/login');
 }
 module.exports.login = (req, res) => {
-    console.log(req.body);
     req.flash('success', 'welcome back!');
     const redirectUrl = req.session.returnTo || '/';
     delete req.session.returnTo;
     res.redirect(redirectUrl);
 }
 
-module.exports.logout = (req, res) => {
-    console.log("hello user logout")
-    console.log(req.user);
+module.exports.logout = (req, res, next) => {
     if (!req.user) {
         req.flash('error', 'Login First!');
-        res.redirect('/login');
+        return res.redirect('/login');
     }
-    req.logout();
-    console.log("logout")
-    req.flash('success', "Goodbye!");
-    res.redirect('/');
+    req.logout(function (err) {
+        if (err) return next(err);
+        req.flash('success', "Goodbye!");
+        res.redirect('/');
+    });
 }
 
 module.exports.renderEditForm = async (req, res) => {
-    console.log("hello user renderEditForm")
     if(!req.user){
         req.flash('error', 'Login First!');
         return res.redirect('/');
     }
     const user = await User.findById(req.user._id);
-    console.log(user);
     const userProfile = await UserProfile.find({ "author": new ObjectId(req.user._id) })
-    console.log(userProfile);
     if (!userProfile.length) {
         req.flash('success', 'Create Profile !');
         return res.redirect('/userProfiles/new');
@@ -117,7 +102,6 @@ module.exports.renderEditForm = async (req, res) => {
 }
 
 module.exports.renderMyListings = async (req, res) => {
-    console.log("hello user renderMyListings")
     if(!req.user){
         req.flash('error', 'Login First!');
         return res.redirect('/');

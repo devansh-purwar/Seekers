@@ -4,7 +4,7 @@ const User = require('../models/user');
 const userProfile = require('../models/userProfile');
 
 
-mongoose.connect('mongodb://127.0.0.1:27017/seekers', { useNewUrlParser: true, useUnifiedTopology: true })
+mongoose.connect('mongodb://127.0.0.1:27017/seekers')
     .then(() => {
         console.log("MONGO CONNECTION OPEN!!!")
     })

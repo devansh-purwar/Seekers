@@ -8,12 +8,10 @@ const geocoder = mbxGeocoding({ accessToken: mapBoxToken });
 const { cloudinary } = require('../cloudinary');
 
 module.exports.index = async (req, res) => {
-    console.log("hello rooms index")
     const rooms = await Room.find({}).populate('authorProfile')
     res.render('rooms/index', { rooms })
 }
 module.exports.renderNewForm = async (req, res) => {
-    console.log("hello rooms render new form")
     const userProfile = await UserProfile.findOne({author:req.user._id});
 
     if(!userProfile){
@@ -23,43 +21,31 @@ module.exports.renderNewForm = async (req, res) => {
     res.render('rooms/new');
 }
 module.exports.createRoom = async (req, res, next) => {
-    console.log("hello rooms create room")
     const geoData = await geocoder.forwardGeocode({
         query: req.body.room.address,
         limit: 1
     }).send()
-    console.log("geoData", geoData);
     const room = new Room(req.body.room);
-    console.log("room", room);
     room.geometry = geoData.body.features[0].geometry;
     room.images = req.files.map(f => ({ url: f.path, filename: f.filename }));
     room.author = req.user._id;
     const userProfile = await UserProfile.findOne({author:req.user._id});
     room.authorProfile = userProfile._id;
     await room.save();
-    console.log(room);
     req.flash('success', 'Successfully made a new room!');
     res.redirect(`/rooms/${room._id}`)
 }
-module.exports.showRoom = async (req, res,) => {
-    console.log("hello rooms show room")
-    const room = await Room.findById(req.params.id)
-    if(!room){
-        req.flash('error', 'Cannot find that room!');
-        return res.redirect('/rooms');
-    }
-    const user = await User.findById(room.author)
-    console.log(user)
-    const userProfile = await UserProfile.findOne({author:user._id});
-    console.log(userProfile)
+module.exports.showRoom = async (req, res) => {
+    const room = await Room.findById(req.params.id);
     if (!room) {
         req.flash('error', 'Cannot find that room!');
         return res.redirect('/rooms');
     }
-    res.render('rooms/show', { room, userProfile , user });
+    const user = await User.findById(room.author);
+    const userProfile = await UserProfile.findOne({ author: user._id });
+    res.render('rooms/show', { room, userProfile, user });
 }
 module.exports.renderEditForm = async (req, res) => {
-    console.log("hello rooms render edit form")
     const { id } = req.params;
     const room = await Room.findById(id)
     if (!room) {
@@ -69,9 +55,7 @@ module.exports.renderEditForm = async (req, res) => {
     res.render('rooms/edit', { room });
 }
 module.exports.updateRoom = async (req, res) => {
-    console.log("hello rooms update room")
     const { id } = req.params;
-    console.log(req.body);
     const room = await Room.findByIdAndUpdate(id, { ...req.body.room });
     const imgs = req.files.map(f => ({ url: f.path, filename: f.filename }));
     room.images.push(...imgs);
@@ -86,7 +70,6 @@ module.exports.updateRoom = async (req, res) => {
     res.redirect(`/rooms/${room._id}`)
 }
 module.exports.deleteRoom = async (req, res) => {
-    console.log("hello rooms delete room")
     const { id } = req.params;
     await Room.findByIdAndDelete(id);
     req.flash('success', 'Successfully deleted listing')
@@ -94,17 +77,12 @@ module.exports.deleteRoom = async (req, res) => {
 }
 
 module.exports.search = async (req, res) => {
-    console.log("hello rooms search")
-    const searchF =req.body;
-    console.log(searchF);
-    if(!searchF.search.budget){
-        searchF.search.budget = 10000000;
-    }
-    var rooms = await Room.find({$and:[{"city":searchF.search.city},{"rent":{ $lte: parseInt(searchF.search.budget)  }}]}).populate('authorProfile');
+    const search = req.body.search || {};
+    const filter = {};
 
-    if(!searchF.search.city){
-            rooms = await Room.find({$and:[{"rent":{ $lte: parseInt(searchF.search.budget)  }}]}).populate('authorProfile');
-    }
-    console.log(rooms);
-    res.render('rooms/index', { rooms })
+    if (search.city) filter.city = search.city;
+    if (search.budget) filter.rent = { $lte: parseInt(search.budget) };
+
+    const rooms = await Room.find(filter).populate('authorProfile');
+    res.render('rooms/index', { rooms });
 }

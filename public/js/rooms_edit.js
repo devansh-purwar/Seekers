@@ -84,9 +84,9 @@ if(l.attributes.value.value===room.ensuite){
 } else if (m.attributes.value.value===room.ensuite){
     m.checked = true;
 }
-if(n.attributes.value.value===room.ensuite){
+if(n.attributes.value.value===room.bills){
     n.checked = true;
-} else if (o.attributes.value.value===room.ensuite){
+} else if (o.attributes.value.value===room.bills){
     o.checked = true;
 }
 

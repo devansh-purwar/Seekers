@@ -12,6 +12,10 @@ const ExpressError = require('./utils/ExpressError');
 const methodOverride = require('method-override');
 const passport = require('passport');
 const LocalStrategy = require('passport-local');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const cors = require('cors');
+const logger = require('./utils/logger');
 const Room = require('./models/room');
 const User = require('./models/user');
 const UserProfile = require('./models/userProfile');
@@ -19,17 +23,23 @@ const mongoSanitize = require('express-mongo-sanitize');
 const userRoutes = require('./routes/users');
 const roomRoutes = require('./routes/rooms');
 const userProfileRoutes = require('./routes/userProfile');
+const apiRoomRoutes = require('./routes/api/rooms');
+const apiUserProfileRoutes = require('./routes/api/userProfiles');
 const MongoDBStore = require("connect-mongo");
-const dbUrl = process.env.DB_URL || 'mongodb://127.0.0.1:27017/seekers';
 const catchAsync = require('./utils/catchAsync');
 
-mongoose.connect(dbUrl, { useNewUrlParser: true, useUnifiedTopology: true })
+const dbUrl = process.env.DB_URL || 'mongodb://127.0.0.1:27017/seekers';
+
+if (process.env.NODE_ENV === 'production' && !process.env.SECRET) {
+    throw new Error('SESSION SECRET must be set in production via the SECRET environment variable');
+}
+
+mongoose.connect(dbUrl)
     .then(() => {
-        console.log("MONGO CONNECTION OPEN!!!")
+        logger.info('MongoDB connection open');
     })
     .catch(err => {
-        console.log("OH NO MONGO CONNECTION ERROR!!!!")
-        console.log(err)
+        logger.error(err, 'MongoDB connection error');
     })
 
 
@@ -54,7 +64,7 @@ const store = MongoDBStore.create({
 });
 
 store.on("error", function (e) {
-    console.log("SESSION STORE ERROR", e)
+    logger.error(e, 'Session store error');
 })
 
 const sessionConfig = {
@@ -65,7 +75,7 @@ const sessionConfig = {
     saveUninitialized: true,
     cookie: {
         httpOnly: true,
-        // secure: true,
+        secure: process.env.NODE_ENV === 'production',
         expires: Date.now() + 1000 * 60 * 60 * 24 * 7,
         maxAge: 1000 * 60 * 60 * 24 * 7
     }
@@ -73,6 +83,55 @@ const sessionConfig = {
 
 app.use(session(sessionConfig));
 app.use(flash());
+
+const scriptSrcUrls = [
+    "https://api.mapbox.com/",
+    "https://cdn.jsdelivr.net/",
+    "https://kit.fontawesome.com/",
+    "https://ka-f.fontawesome.com/",
+    "https://code.jquery.com/",
+    "https://cdn.jsdelivr.net/npm/flatpickr",
+];
+const styleSrcUrls = [
+    "https://api.mapbox.com/",
+    "https://cdn.jsdelivr.net/",
+    "https://cdnjs.cloudflare.com/",
+    "https://fonts.googleapis.com/",
+];
+const connectSrcUrls = [
+    "https://api.mapbox.com/",
+    "https://events.mapbox.com/",
+    "https://ka-f.fontawesome.com/",
+];
+const imgSrcUrls = [
+    "https://res.cloudinary.com/",
+    "https://images.unsplash.com/",
+    "data:",
+    "blob:",
+];
+
+app.use(
+    helmet.contentSecurityPolicy({
+        directives: {
+            defaultSrc: [],
+            connectSrc: ["'self'", ...connectSrcUrls],
+            scriptSrc: ["'unsafe-inline'", "'self'", ...scriptSrcUrls],
+            styleSrc: ["'self'", "'unsafe-inline'", ...styleSrcUrls],
+            workerSrc: ["'self'", "blob:"],
+            objectSrc: [],
+            imgSrc: ["'self'", ...imgSrcUrls],
+            fontSrc: ["'self'", "https://cdnjs.cloudflare.com/", "https://ka-f.fontawesome.com/"],
+        },
+    })
+);
+
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: 'Too many attempts, please try again after 15 minutes',
+    standardHeaders: true,
+    legacyHeaders: false,
+});
 
 app.use(passport.initialize());
 app.use(passport.session());
@@ -89,6 +148,13 @@ app.use((req, res, next) => {
 })
 
 
+app.use('/login', authLimiter);
+app.use('/register', authLimiter);
+
+app.use('/api', cors());
+app.use('/api/v1/rooms', apiRoomRoutes);
+app.use('/api/v1/userProfiles', apiUserProfileRoutes);
+
 app.use('/', userRoutes);
 app.use('/rooms', roomRoutes)
 app.use('/userProfiles', userProfileRoutes)
@@ -96,9 +162,6 @@ app.use('/userProfiles', userProfileRoutes)
 app.get('/', catchAsync( async (req, res) => {
     const rooms = await Room.find({}).populate('authorProfile');
     const profiles = await UserProfile.find({ 'profilePrivacy' : { $ne : 'Hidden'}});
-
-    console.log("------------------------- Rooms -----------------------",rooms)
-    console.log("---------------------- Profiles ---------------------",profiles)
     res.render('home', { rooms : rooms.slice(0,4), profiles:profiles.slice(0,4) })
 }));
 // app.get('/verify', (req, res) => {
@@ -140,5 +203,5 @@ app.use((err, req, res, next) => {
 
 const port = process.env.PORT || 8000;
 app.listen(port, () => {
-    console.log(`Serving on port ${port}`)
+    logger.info(`Serving on port ${port}`);
 })
